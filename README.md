@@ -59,7 +59,7 @@ Requires Python 3.10 or newer (developed with Python 3.14).
 **1. Clone the project**
 
 ```bash
-git clone <YOUR_REPOSITORY_URL>
+git clone <https://github.com/asmaa757/tanta-fci-assistant.git>
 cd tanta_fci_assistant
 ```
 
