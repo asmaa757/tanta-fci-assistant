@@ -1,0 +1,20 @@
+# Virtual Environment
+venv/
+.venv/
+
+# API Keys and Environment Variables
+.env
+
+# Python Cache
+__pycache__/
+*.py[cod]
+
+# Jupyter Checkpoints
+.ipynb_checkpoints/
+
+# ChromaDB Database
+chroma_db/
+
+# Temporary OCR Files
+ocr_pages/
+pages_images/
