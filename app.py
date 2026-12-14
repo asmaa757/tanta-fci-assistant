@@ -1,11 +1,9 @@
-import os
-import base64
-import html
-import re
+import os, re, ast, json, time, html, base64
 import streamlit as st
 import chromadb
 from dotenv import load_dotenv
 from google import genai
+from google.genai import errors
 
 LOGO_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "logo.png")
 
@@ -18,17 +16,21 @@ if not GOOGLE_API_KEY:
     st.error("GOOGLE_API_KEY not found in .env file")
     st.stop()
 
-EMBEDDING_MODEL = "gemini-embedding-001"
-GENERATION_MODEL = "gemini-3.1-flash-lite"
-
 @st.cache_resource
 def load_resources():
-    client = genai.Client(api_key=GOOGLE_API_KEY)
-    chroma_client = chromadb.PersistentClient(path="./chroma_db")
-    collection = chroma_client.get_collection(name="tanta_fci_documents")
-    return client, collection
+    scope = {
+        "client": genai.Client(api_key=GOOGLE_API_KEY),
+        "collection": chromadb.PersistentClient(path="./chroma_db").get_collection("tanta_fci_documents"),
+        "errors": errors, "time": time,
+    }
+    # Take only the functions and constants from the notebook (nothing is run)
+    for cell in json.load(open("Tanta_FCI_Assistant.ipynb", encoding="utf-8"))["cells"]:
+        for node in ast.parse("".join(cell["source"])).body if cell["cell_type"] == "code" else []:
+            if isinstance(node, ast.FunctionDef) or (isinstance(node, ast.Assign) and isinstance(node.value, (ast.Constant, ast.Dict))):
+                exec(ast.unparse(node), scope)
+    return scope
 
-client, collection = load_resources()
+globals().update(load_resources())
 
 SUGGESTION_ROWS = [
     [
@@ -52,18 +54,16 @@ header[data-testid="stHeader"] { background: transparent; }
 #MainMenu, footer { visibility: hidden; }
 .block-container { padding-top: 3rem; }
 [data-testid="stMainBlockContainer"], [data-testid="stBottomBlockContainer"] { max-width: 800px !important; width: 100% !important; margin-left: auto !important; margin-right: auto !important; padding-left: 1rem !important; padding-right: 1rem !important; }
-[data-testid="stChatInput"] { width: 100% !important; }
 .intro { text-align: center; margin: 4vh 0 45px; }
 .intro-logo { display: block; width: 150px; height: auto; margin: 0 auto 14px; }
 .intro-name { border-bottom: 3px solid #f2b705; display: table; margin: 0 auto; font-size: 32px; font-weight: 700; color: #103090; }
 .intro-text { font-size: 19px; color: #545b75; max-width: 480px; margin: 10px auto 0; }
-[data-testid="stChatInput"] { background: transparent; }
+[data-testid="stChatInput"] { width: 100% !important; background: transparent; }
 [data-testid="stChatInput"] > div { background-color: #ffffff !important; border: 1px solid #d8dff0 !important; border-radius: 999px !important; box-shadow: 0 1px 4px rgba(0,0,0,0.08); padding: 6px 10px; }
 [data-testid="stChatInput"] div[data-baseweb="textarea"], [data-testid="stChatInput"] div[data-baseweb="base-input"] { background: transparent !important; border: none !important; }
-[data-testid="stChatInput"] textarea { color: #0b1238 !important; caret-color: #0b1238; font-size: 20px !important; }
+[data-testid="stChatInput"] textarea { color: #0b1238 !important; caret-color: #0b1238; font-size: 20px !important; min-width: 0; }
 [data-testid="stChatInput"] textarea::placeholder { color: #7a819b !important; }
-[data-testid="stChatInput"] button { color: #777 !important; }
-[data-testid="stChatInput"] button { width: 42px !important; height: 42px !important; min-width: 42px !important; padding: 0 !important; border-radius: 50% !important; display: flex !important; align-items: center; justify-content: center; background: #e9edf6 !important; }
+[data-testid="stChatInput"] button { color: #777 !important; width: 42px !important; height: 42px !important; min-width: 42px !important; padding: 0 !important; border-radius: 50% !important; display: flex !important; align-items: center; justify-content: center; background: #e9edf6 !important; }
 [data-testid="stChatInput"] button:not(:disabled) { background: #103090 !important; cursor: pointer; }
 [data-testid="stChatInput"] button:not(:disabled), [data-testid="stChatInput"] button:not(:disabled) svg { color: white !important; fill: white !important; }
 [class*="st-key-chips_"] { flex-direction: row !important; flex-wrap: wrap; justify-content: center; gap: 8px !important; }
@@ -73,43 +73,49 @@ header[data-testid="stHeader"] { background: transparent; }
 [class*="st-key-chips_"] button:hover { border-color: #103090; color: #103090; background: transparent; }
 .user-row { display: flex; justify-content: flex-end; padding: 8px 0 20px; }
 .user-bubble { background: #103090; color: white; padding: 11px 20px; border-radius: 20px 20px 4px 20px; max-width: 75%; font-size: 20px; white-space: pre-wrap; overflow-wrap: anywhere; }
-[class*="st-key-bot_"] { background: #f2f5fc; padding: 10px 16px; border-radius: 16px 16px 16px 4px; width: fit-content !important; max-width: 85%; margin-bottom: 8px; }
-[class*="st-key-bot_"] p, [class*="st-key-bot_"] li { font-size: 20px; color: #0b1238; }
+[class*="st-key-bot_"] { overflow-wrap: anywhere; background: #f2f5fc; padding: 10px 16px; border-radius: 16px 16px 16px 4px; width: fit-content !important; max-width: 85%; margin-bottom: 8px; }
 [class*="st-key-bot_"] [data-testid="stMarkdownContainer"] { margin-bottom: 0; }
+[class*="st-key-bot_"] p, [class*="st-key-bot_"] li { font-size: 20px; color: #0b1238; unicode-bidi: plaintext; text-align: start; }
 [class*="st-key-bot_"] li { margin-bottom: 6px; }
-[class*="st-key-bot_"] p, [class*="st-key-bot_"] li { unicode-bidi: plaintext; text-align: start; }
 [class*="st-key-bot_ar_"] { direction: rtl; }
 [class*="st-key-bot_ar_"] ul, [class*="st-key-bot_ar_"] ol { padding-right: 1.4rem; padding-left: 0; }
 .sources { direction: ltr; text-align: left; font-size: 13px; color: #7a819b; border-top: 1px solid #d8dff0; padding-top: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+[class*="st-key-bot_"] table { display: block; overflow-x: auto; }
 .typing { display: inline-block; background: #f2f5fc; color: #7a819b; padding: 8px 16px; border-radius: 16px 16px 16px 4px; font-size: 20px; margin-bottom: 20px; }
+@media (max-width: 640px) {
+[data-testid="stMainBlockContainer"], [data-testid="stBottomBlockContainer"] { padding-left: 0.75rem !important; padding-right: 0.75rem !important; }
+.intro { margin: 1vh 0 28px; }
+.intro-logo { width: 100px; }
+.intro-name { font-size: 22px; }
+.intro-text { font-size: 14px; }
+[data-testid="stChatInput"] > div { padding: 3px 6px; }
+[data-testid="stChatInput"] textarea { font-size: 16px !important; }
+[data-testid="stChatInput"] textarea::placeholder { font-size: 14px; }
+[data-testid="stChatInput"] button { width: 34px !important; height: 34px !important; min-width: 34px !important; }
+[class*="st-key-chips_"] { flex-direction: column !important; align-items: center; gap: 6px !important; }
+[class*="st-key-chips_"] > div { width: 70% !important; }
+[class*="st-key-chips_"] button { width: 100% !important; }
+[class*="st-key-chips_"] button { padding: 6px 14px; min-height: 38px; }
+[class*="st-key-chips_"] button p, [class*="st-key-chips_"] button div { font-size: 13px !important; }
+.user-bubble { font-size: 14px; padding: 8px 14px; max-width: 88%; }
+[class*="st-key-bot_"] { max-width: 100%; padding: 8px 12px; }
+[class*="st-key-bot_"] p, [class*="st-key-bot_"] li { font-size: 14px !important; }
+.typing { font-size: 14px; }
+.sources { font-size: 11px; }
+}
 </style>
 """, unsafe_allow_html=True)
 
 def get_answer(question):
-    query_response = client.models.embed_content(model=EMBEDDING_MODEL, contents=question)
-    query_embedding = query_response.embeddings[0].values
-
-    results = collection.query(
-        query_embeddings=[query_embedding],
-        n_results=5,
-        include=["documents", "metadatas"]
-    )
-
-    context_parts = []
-    for document, metadata in zip(results["documents"][0], results["metadatas"][0]):
-        context_parts.append(
-            f"Source: {metadata['source']}, "
-            f"Page: {metadata['page']}\n"
-            f"Content: {document}"
-        )
-    context = "\n\n".join(context_parts)
+    retrieved = retrieve(embed([question])[0])
+    context = "\n\n".join(f"Source: {item['source']}, Page: {item['page']}\nContent: {item['text']}" for item in retrieved)
 
     prompt = f"""
 You are Tanta FCI Assistant, a helpful university assistant.
 
 Answer the question using ONLY the information in the provided context.
 If the answer is not available in the context, clearly say:
-"I couldn't find this information in the available documents."
+"{NOT_FOUND}"
 
 Always answer in the same language as the question, even if the context is
 written in another language. If the question is in English, translate the
@@ -231,18 +237,11 @@ if not st.session_state.messages:
             )
 
 else:
-    st.markdown(
-        "<style>.st-key-welcome { display: none !important; }</style>",
-        unsafe_allow_html=True
-    )
+    st.markdown("<style>.st-key-welcome { display: none !important; }</style>", unsafe_allow_html=True)
 
     for i, message in enumerate(st.session_state.messages):
         if message["role"] == "user":
-            st.markdown(
-                '<div class="user-row"><div class="user-bubble" dir="auto">'
-                f'{html.escape(message["content"])}</div></div>',
-                unsafe_allow_html=True
-            )
+            st.markdown(f'<div class="user-row"><div class="user-bubble" dir="auto">{html.escape(message["content"])}</div></div>', unsafe_allow_html=True)
         else:
             is_arabic = re.search(r"[\u0600-\u06FF]", message["content"])
             with st.container(key=f"bot_ar_{i}" if is_arabic else f"bot_{i}"):
@@ -250,10 +249,7 @@ else:
                 st.markdown(text)
                 if sources:
                     safe = html.escape(sources)
-                    st.markdown(
-                        f'<div class="sources" title="{safe}">{safe}</div>',
-                        unsafe_allow_html=True
-                    )
+                    st.markdown(f'<div class="sources" title="{safe}">{safe}</div>', unsafe_allow_html=True)
 
     waiting = st.session_state.messages[-1]["role"] == "user"
 

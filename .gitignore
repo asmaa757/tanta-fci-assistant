@@ -12,9 +12,6 @@ __pycache__/
 # Jupyter Checkpoints
 .ipynb_checkpoints/
 
-# ChromaDB Database
-chroma_db/
-
 # Temporary OCR Files
 ocr_pages/
 pages_images/
